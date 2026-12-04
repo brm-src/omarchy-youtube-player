@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -12,7 +13,7 @@ BarWidget {
   readonly property bool isSpanish: languageOverride === "es" || (languageOverride !== "en" && Qt.locale().name.toLowerCase().startsWith("es"))
   readonly property string lang: isSpanish ? "es" : "en"
   readonly property string helperPath: Qt.resolvedUrl("player.py").toString().replace(/^file:\/\//, "")
-  readonly property color foreground: bar ? bar.foreground : Color.foreground
+  readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
   readonly property color dim: Qt.darker(foreground, 1.45)
 
   property bool popupOpen: false
@@ -340,7 +341,7 @@ BarWidget {
               width: parent.width * (root.durationSeconds > 0 ? Math.min(1, root.position / root.durationSeconds) : 0)
               height: parent.height
               radius: height / 2
-              color: Color.accent
+              color: Commons.Color.accent
             }
           }
           Text {
