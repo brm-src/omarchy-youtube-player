@@ -86,6 +86,26 @@ class PlayerHelpersTest(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_downloader_commands_ignore_configuration(self):
+        with patch.object(player, "_run_bounded_text", return_value=(0, '{"entries": []}', "")) as run:
+            player.search("test", "en")
+            player.metadata_for("https://youtube.com/watch?v=abc")
+        self.assertEqual(run.call_count, 2)
+        for call in run.call_args_list:
+            command = call.args[0]
+            self.assertEqual(command[0], "yt-dlp")
+            self.assertIn("--ignore-config", command)
+            self.assertFalse(any("cookies" in arg for arg in command))
+
+        with patch.object(player, "socket_is_alive", side_effect=[False, True]), \
+             patch.object(type(player.SOCKET_PATH), "unlink"), \
+             patch.object(player.subprocess, "run"), \
+             patch.object(player.subprocess, "Popen") as popen:
+            player.ensure_player()
+        command = popen.call_args.args[0]
+        self.assertIn("--ytdl-raw-options=ignore-config=", command)
+        self.assertFalse(any("cookies" in arg for arg in command))
+
     def test_search_caps_results_and_fields_before_qml(self):
         payload = {"entries": [{
             "id": "abc123",

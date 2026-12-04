@@ -249,6 +249,7 @@ def ensure_player() -> None:
         "--title=Omarchy YouTube",
         "--input-ipc-server=" + str(SOCKET_PATH),
         "--ytdl-format=bestvideo[height<=720]+bestaudio/best[height<=720]",
+        "--ytdl-raw-options=ignore-config=",
         # YouTube stream URLs answer 403 until their available_at time; retry instead of failing.
         "--stream-lavf-o=reconnect=1,reconnect_on_http_error=4xx,reconnect_delay_max=10",
         "--idle=yes",
@@ -311,6 +312,7 @@ def get_property(name: str) -> object:
 def metadata_for(url: str) -> dict:
     command = [
         "yt-dlp",
+        "--ignore-config",
         "--dump-single-json",
         "--flat-playlist",
         "--skip-download",
@@ -360,6 +362,7 @@ def search(query: str, lang: str) -> dict:
         return {"ok": False, "message": _t("Escribe algo para buscar.", "Type something to search.", lang)}
     command = [
         "yt-dlp",
+        "--ignore-config",
         "--flat-playlist",
         "--dump-single-json",
         "--playlist-end",
