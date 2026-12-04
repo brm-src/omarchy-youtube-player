@@ -387,7 +387,8 @@ BarWidget {
             width: Style.space(58)
             height: Style.space(36)
             anchors.verticalCenter: parent.verticalCenter
-            source: modelData.thumbnail || ""
+            source: /^file:\/\/\//.test(modelData.thumbnail || "") ? modelData.thumbnail : ""
+            cache: false
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             clip: true

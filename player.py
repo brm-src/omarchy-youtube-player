@@ -331,6 +331,29 @@ def metadata_for(url: str) -> dict:
     return data
 
 
+def download_thumbnail(url: str, slot: int) -> str:
+    try:
+        code, image, _ = _run_bounded(
+            ["curl", "-q", "--fail", "--silent", "--show-error", "--max-time", "4", "--", url],
+            timeout=5, max_bytes=512 * 1024,
+        )
+        if code != 0 or not image.startswith(b"\xff\xd8\xff"):
+            return ""
+        _ensure_state_dir()
+        path = STATE_PATH.parent / f"thumbnail-{slot}.jpg"
+        descriptor, temporary = tempfile.mkstemp(prefix=".thumbnail-", dir=STATE_PATH.parent)
+        try:
+            with os.fdopen(descriptor, "wb") as handle:
+                handle.write(image)
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        return path.as_uri()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def search(query: str, lang: str) -> dict:
     query = query.strip()[:160]
     if not query:
@@ -368,7 +391,7 @@ def search(query: str, lang: str) -> dict:
             "channel": _bounded_text(item.get("channel") or item.get("uploader"), MAX_CHANNEL_CHARS),
             "duration": format_duration(item.get("duration")),
             "url": f"https://www.youtube.com/watch?v={video_id}",
-            "thumbnail": _safe_http_url(item.get("thumbnail") or f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg", MAX_THUMBNAIL_CHARS),
+            "thumbnail": download_thumbnail(f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg", len(entries)),
         })
     return {"ok": True, "results": entries}
 

@@ -31,6 +31,7 @@ Direct stream resolution is not a guarantee of ad-free playback. YouTube playbac
 - Omarchy with Quickshell plugins
 - `mpv`
 - `yt-dlp`
+- `curl` (for bounded thumbnail downloads)
 - `ffmpeg`
 - `mpv-mpris` is recommended for MPRIS metadata and controls
 
@@ -91,7 +92,7 @@ The command disables the plugin, removes it from the Omarchy plugin registry, an
 
 ## Privacy and scope
 
-Search and metadata requests go directly to YouTube through `yt-dlp`. The plugin does not send data to a third-party backend. Search terms and URLs are visible to YouTube and the network providers involved in the request.
+Search and metadata requests go directly to YouTube through `yt-dlp`. Search thumbnails are downloaded from `i.ytimg.com` with time and size limits and cached in up to eight private files under `$XDG_STATE_HOME/omarchy-youtube-player`. The plugin does not send data to a third-party backend. Search terms and URLs are visible to YouTube and the network providers involved in the request.
 
 This plugin is not affiliated with YouTube, Google, or Omarchy. Respect YouTube's Terms of Service, copyright, and the rights of creators.
 

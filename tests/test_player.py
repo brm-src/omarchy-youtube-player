@@ -1,5 +1,8 @@
 import importlib.util
+import http.server
 import json
+import threading
+import time
 import stat
 import sys
 import tempfile
@@ -51,6 +54,38 @@ class PlayerHelpersTest(unittest.TestCase):
         with self.assertRaises(player.ResponseLimitError):
             player._run_bounded(command, timeout=2, max_bytes=32)
 
+    def test_thumbnail_download_is_bounded(self):
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/slow":
+                    time.sleep(6)
+                self.send_response(200)
+                self.end_headers()
+                try:
+                    self.wfile.write(b"\xff\xd8\xff" + b"x" * (600000 if self.path == "/large" else 10))
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+
+            def log_message(self, format, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with tempfile.TemporaryDirectory() as directory, patch.object(player, "STATE_PATH", Path(directory) / "state" / "state.json"):
+                url = f"http://127.0.0.1:{server.server_port}"
+                self.assertTrue(player.download_thumbnail(url + "/ok", 0).startswith("file:///"))
+                self.assertEqual(player.download_thumbnail(url + "/large", 1), "")
+                start = time.monotonic()
+                self.assertEqual(player.download_thumbnail(url + "/slow", 2), "")
+                self.assertLess(time.monotonic() - start, 5.5)
+                self.assertEqual(len(list(player.STATE_PATH.parent.glob("thumbnail-*"))), 1)
+        finally:
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
     def test_search_caps_results_and_fields_before_qml(self):
         payload = {"entries": [{
             "id": "abc123",
@@ -59,8 +94,10 @@ class PlayerHelpersTest(unittest.TestCase):
             "duration": 65,
             "thumbnail": "https://example.com/" + "x" * 1000,
         } for _ in range(20)]}
-        with patch.object(player, "_run_bounded_text", return_value=(0, json.dumps(payload), "")):
+        with patch.object(player, "_run_bounded_text", return_value=(0, json.dumps(payload), "")), \
+             patch.object(player, "download_thumbnail", return_value="") as download:
             result = player.search("test", "en")
+        download.assert_any_call("https://i.ytimg.com/vi/abc123/hqdefault.jpg", 0)
         self.assertEqual(len(result["results"]), 8)
         self.assertLessEqual(len(result["results"][0]["title"]), 180)
         self.assertLessEqual(len(result["results"][0]["channel"]), 100)
