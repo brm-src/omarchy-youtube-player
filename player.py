@@ -233,7 +233,14 @@ WINDOW_RULE = (
 
 def ensure_player() -> None:
     if socket_is_alive():
-        return
+        if get_property("ytdl-raw-options") == {"ignore-config": ""}:
+            return
+        ipc(["quit"])
+        deadline = time.monotonic() + 5
+        while socket_is_alive():
+            if time.monotonic() >= deadline:
+                raise RuntimeError("old mpv did not exit")
+            time.sleep(0.05)
     try:
         SOCKET_PATH.unlink()
     except FileNotFoundError:
@@ -259,7 +266,9 @@ def ensure_player() -> None:
     deadline = time.monotonic() + 5
     while time.monotonic() < deadline:
         if socket_is_alive():
-            return
+            if get_property("ytdl-raw-options") == {"ignore-config": ""}:
+                return
+            raise RuntimeError("mpv downloader configuration is not isolated")
         time.sleep(0.05)
     raise RuntimeError("mpv did not open its IPC socket")
 

@@ -100,11 +100,41 @@ class PlayerHelpersTest(unittest.TestCase):
         with patch.object(player, "socket_is_alive", side_effect=[False, True]), \
              patch.object(type(player.SOCKET_PATH), "unlink"), \
              patch.object(player.subprocess, "run"), \
+             patch.object(player, "get_property", return_value={"ignore-config": ""}), \
              patch.object(player.subprocess, "Popen") as popen:
             player.ensure_player()
         command = popen.call_args.args[0]
         self.assertIn("--ytdl-raw-options=ignore-config=", command)
         self.assertFalse(any("cookies" in arg for arg in command))
+
+    def test_replaces_running_player_without_isolated_downloader(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(player, "SOCKET_PATH", Path(directory) / "mpv.sock"), \
+             patch.object(player.subprocess, "run"):
+            old = subprocess.Popen(["mpv", "--no-terminal", "--idle=yes", "--ytdl-raw-options=cookies-from-browser=firefox", "--input-ipc-server=" + str(player.SOCKET_PATH)])
+            launched = []
+            real_popen = subprocess.Popen
+            try:
+                deadline = time.monotonic() + 5
+                while not player.socket_is_alive() and time.monotonic() < deadline:
+                    time.sleep(0.05)
+                self.assertTrue(player.socket_is_alive())
+                self.assertNotIn("ignore-config", player.get_property("ytdl-raw-options") or {})
+                with patch.object(player.subprocess, "Popen", side_effect=lambda *a, **kw: launched.append(real_popen(*a, **kw)) or launched[-1]):
+                    player.ensure_player()
+                self.assertIn("ignore-config", player.get_property("ytdl-raw-options"))
+                self.assertIsNotNone(old.poll())
+            finally:
+                try:
+                    player.ipc(["quit"])
+                except (OSError, RuntimeError):
+                    pass
+                if old.poll() is None:
+                    old.kill()
+                old.wait()
+                for process in launched:
+                    process.wait(timeout=5)
 
     def test_search_caps_results_and_fields_before_qml(self):
         payload = {"entries": [{
